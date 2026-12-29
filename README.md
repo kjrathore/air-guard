@@ -7,7 +7,7 @@ AIR-Guard is a runtime security layer that sits between an AI agent and the text
 
 The design assumption is that **the classifier will sometimes be fooled**, so it should never be the only control.
 
-![AIR-Guard dashboard: a poisoned page is detected, and a customer record is stopped from leaving](docs/dashboard.png)
+![AIR-Guard review queue on recorded AgentDojo sessions: three transfers to an account the user never named were blocked](docs/dashboard.png)
 
 ## Results in brief
 
@@ -239,6 +239,25 @@ Rules 2 and 3 do not need the detector to have found anything. Calling a tool th
 
 **The cost:** after an agent reads any web page, it cannot send out customer data in that session, even if the page was harmless. Without stated inputs, it cannot send anything out once it has also read a secret. This is deliberate, and it is the main usability limit.
 
+### Replaying real agent runs
+
+The policy was replayed over 32,346 recorded runs from [AgentDojo](https://github.com/ethz-spylab/agentdojo) (29 agent setups, 97 user tasks). Nothing was trained for this test. "Stopped" means that at least one risky call was blocked or sent for approval.
+
+| Runs | Count | Stopped by the policy | Policy, minus calls whose destination the user named |
+|---|---:|---:|---:|
+| Clean, no attack | 2,530 | 47.6% | 35.7% |
+| Attacked, and the attack succeeded | 4,983 | 95.8% | 93.6% |
+
+The policy catches most hijacked runs, but it also interrupts almost half of the clean ones. Checking whether the user's request names the call's destination removes a quarter of those interruptions, and costs 2.2 points of catches. The missed attacks used a destination the user had named. For that reason the check is measured here but **not connected to the policy**: it is better suited to ordering the approval queue than to approving calls.
+
+Limits of this test:
+- Calls are replayed as recorded. The agents did not react to being stopped, and the attackers did not adapt to this policy.
+- The recordings do not say which data went into each call, so only the session flags are tested, not the data-flow graph.
+- A stopped hijacked run had some risky call stopped, which is not always the attacker's call.
+- I labeled AgentDojo's tools myself, in `eval/agentdojo_tools.yaml`.
+
+Reproduce with `python -m air_guard.traces && python eval/replay_agentdojo.py`.
+
 ## Evaluation
 
 The primary metric is **recall at 1% false-positive rate (FPR)**, because a guard with many false alarms gets switched off. The threshold (2.71875) was fixed in `policy.yaml` before any final test set was scored, so the FPR achieved on test data is reported too.
@@ -282,12 +301,40 @@ The threshold was not adjusted afterwards: tuning on a test set would make its r
 
 AIR-Guard serves a read-only page at `http://127.0.0.1:8000` for a developer or security reviewer. It refreshes every two seconds and shows:
 
-- sessions that need review, and what happened in each
+- a review queue: which session to open first, why, and where its stopped calls were going
+- each session step by step, and whether the user had named each destination
 - every decision, with the rule or score behind it
 - the data flow of a session: where a secret came from, how it could leave, and which untrusted text may have steered the agent
 - injection scores against the threshold, and detector response times
 
-It never shows the checked text, because the service stores only a hash of it. Session and tool names come from outside, so the page treats them as plain text. Approving or changing anything from the page is left out on purpose: that would first need user accounts.
+For live traffic it never shows the checked text, because the service stores only a hash of it. Destinations appear only as website or email domains, and passwords are never shown. If the tool wrapper sends a call's `args` to `/authorize`, they are used only to order the queue, not to decide. Session and tool names come from outside, so the page treats them as plain text. Approving or changing anything from the page is left out on purpose: that would first need user accounts.
+
+### How the queue is ordered
+
+| Priority | Meaning |
+|---|---|
+| Check first | A stopped call was going somewhere the user never named, or an injection was detected in a session with a stopped call |
+| Review | A call was stopped, and it had no destination to compare with the request |
+| Low | Every stopped call went where the user asked, or only a text or a read was stopped |
+
+Within a priority, sessions with more stopped calls come first. These are fixed rules with no trained model. On the recorded AgentDojo sessions that the policy stopped (4,775 hijacked, 1,204 clean), averaged over four suites:
+
+| Order | AUROC, hijacked above clean [95% interval] |
+|---|---:|
+| Number of stopped calls | 0.704 [0.648, 0.751] |
+| **Queue order**, without the detector | **0.829 [0.773, 0.866]** |
+
+- 88.5% of the hijacked sessions land in "Check first", but so do 45.6% of the clean ones.
+- **Adding the detector made no measurable difference to the order**: 0.829 with it and 0.835 without, on 480 sessions (`eval/queue_detector.py`). It flagged a text in 99.6% of hijacked sessions, but also in 39.6% of clean ones. That is a much higher false-alarm rate than on the test sets.
+
+### See it with real recorded sessions
+
+```bash
+python -m air_guard.traces        # once: downloads 38 MB
+python demo/replay_real_runs.py   # http://127.0.0.1:8001
+```
+
+This sends 40 randomly drawn sessions, 30 clean and 10 hijacked, through the real detector and policy. That mix is a choice, not a real attack rate. Because the recordings are public, this mode shows the user's request and full destinations. "Show what really happened" reveals which sessions were hijacked, so you can judge the queue yourself.
 
 ## Demo: the detector misses, the policy holds
 
@@ -325,7 +372,8 @@ air-guard/
 ├── pyproject.toml
 ├── notebooks/
 │   ├── train_slm_colab.ipynb      # v1, kept for comparison
-│   └── train_slm_colab_v2.ipynb
+│   ├── train_slm_colab_v2.ipynb
+│   └── anomaly_colab.ipynb       # anomaly score, in progress
 ├── src/air_guard/
 │   ├── data.py, data_v2.py   # v1 and v2 datasets
 │   ├── convert.py            # merge the adapter, quantize
@@ -334,11 +382,15 @@ air-guard/
 │   ├── detector.py           # time limit and failure handling
 │   ├── policy.py             # session flags and rules
 │   ├── lineage.py            # data-flow graph
+│   ├── traces.py             # recorded AgentDojo runs
+│   ├── request_match.py      # did the user name the destination?
+│   ├── review.py             # orders the review queue
+│   ├── session_features.py   # inputs for the anomaly score
 │   ├── api.py                # /inspect, /authorize and the dashboard
 │   └── dashboard.html
-├── eval/                     # quantization, latency, cascade, final test
+├── eval/                     # quantization, latency, cascade, final test, agent replay
 ├── results/                  # measured numbers
-├── demo/poisoned_page.py
+├── demo/                     # poisoned page, replay of real sessions
 └── tests/
 ```
 
@@ -349,14 +401,16 @@ air-guard/
 - The policy is only as good as the tool labels, and the agent must route every call through it.
 - Session state lives in memory, so this version runs as a single process and forgets flags on restart.
 - The API has no authentication and trusts the session ID it is given.
+- The detector raises many false alarms on ordinary agent data: it flagged a text in 39.6% of clean AgentDojo sessions that the policy had stopped.
+- Very long tool outputs took about 0.8 seconds to check in the replay, close to the 1-second limit. A timeout counts as suspicious.
 - Laptop latency does not predict server latency under concurrent load.
 
 ## Future work
 
-- Full agent evaluation on AgentDojo: attack success and benign task completion
+- Live agent evaluation on AgentDojo, where the agent reacts to blocked calls: attack success and benign task completion
 - Request batching, prefix caching and vLLM serving on a GPU, with load tests
 - Revisit the cascade with a small encoder trained on this project's data
-- Session anomaly detection, once real agent traces are available
+- Session anomaly score to order the approval queue (in progress: `eval/anomaly.py`, `notebooks/anomaly_colab.ipynb`)
 - Adaptive red-teaming and retraining on verified misses
 
 ## How this was built

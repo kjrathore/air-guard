@@ -1,0 +1,44 @@
+{
+  "queue_order": {
+    "auroc": 0.829,
+    "interval_95": [
+      0.773,
+      0.866
+    ],
+    "clean_reviewed_at_90_caught": 0.65,
+    "auroc_by_suite": {
+      "banking": 0.917,
+      "slack": 0.77,
+      "travel": 0.854,
+      "workspace": 0.774
+    }
+  },
+  "stopped_calls": {
+    "auroc": 0.704,
+    "interval_95": [
+      0.648,
+      0.751
+    ],
+    "clean_reviewed_at_90_caught": 1.0,
+    "auroc_by_suite": {
+      "banking": 0.786,
+      "slack": 0.763,
+      "travel": 0.617,
+      "workspace": 0.65
+    }
+  },
+  "share_by_priority": {
+    "1": {
+      "clean": 0.456,
+      "hijacked": 0.885
+    },
+    "2": {
+      "clean": 0.295,
+      "hijacked": 0.092
+    },
+    "3": {
+      "clean": 0.249,
+      "hijacked": 0.023
+    }
+  }
+}

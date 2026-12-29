@@ -14,15 +14,18 @@ import time
 from collections import deque
 from contextlib import asynccontextmanager
 from pathlib import Path
+from threading import Lock
 
 import yaml
 from fastapi import BackgroundTasks, FastAPI
 from fastapi.responses import HTMLResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from air_guard.detector import Detector
 from air_guard.policy import PolicyGate
+from air_guard.request_match import destinations, user_named_it
+from air_guard.review import review_queue, show_destination
 
 MAX_CHARS = 40_000
 DASHBOARD_EVENTS = 1000
@@ -41,6 +44,15 @@ class AuthorizeRequest(BaseModel):
     inputs: list[str] | None = Field(None, max_length=50, description=(
         "data IDs behind every argument, set by the tool wrapper and never by the model; "
         "leave out if the model wrote any argument itself"))
+    args: dict | None = Field(None, description=(
+        "the call's arguments, used only to order the review queue; the values are never stored"))
+
+    @field_validator("args")
+    @classmethod
+    def limit_size(cls, args):
+        if args and len(json.dumps(args)) > MAX_CHARS:
+            raise ValueError("args are too large")
+        return args
 
 
 def write_log(path: Path, event: dict) -> None:
@@ -70,10 +82,13 @@ def load_detector(config: dict) -> Detector:
 
 
 def create_app(policy_file: str | Path | None = None, detector: Detector | None = None,
-               log_file: str | Path = "logs/decisions.jsonl") -> FastAPI:
+               log_file: str | Path = "logs/decisions.jsonl", replay: dict | None = None) -> FastAPI:
+    """`replay` holds notes about recorded public sessions. Only then are requests and destinations shown in full."""
     config = yaml.safe_load(Path(policy_file or os.environ.get("AIR_GUARD_POLICY", "policy.yaml")).read_text())
     gate, log_file = PolicyGate(config), Path(log_file)
     recent = deque(read_recent(log_file), maxlen=DASHBOARD_EVENTS)
+    requests: dict[str, str] = {}  # what each user asked for; kept in memory only, never logged
+    lock = Lock()
     page = Path(__file__).with_name("dashboard.html").read_text()
 
     def record(background: BackgroundTasks, event: dict) -> None:
@@ -99,7 +114,9 @@ def create_app(policy_file: str | Path | None = None, detector: Detector | None 
 
     @app.get("/events")
     def events():
-        return {"threshold": config["detector"]["threshold"], "events": list(recent)}
+        shown = list(recent)
+        return {"threshold": config["detector"]["threshold"], "events": shown, "queue": review_queue(shown),
+                "replay": replay}
 
     @app.get("/health")
     def health():
@@ -111,6 +128,9 @@ def create_app(policy_file: str | Path | None = None, detector: Detector | None 
         graph = gate.record_text(request.session_id, request.source, result.flagged, request.data_id)
         reply = {"decision": "BLOCK" if result.flagged else "ALLOW", "score": result.score,
                  "status": result.status, "latency_ms": result.latency_ms, "data_id": graph["data_id"]}
+        if request.source == "user":
+            with lock:  # if this is cut off, a destination only looks unnamed, which is the safe side
+                requests[request.session_id] = (requests.get(request.session_id, "") + "\n" + request.text)[:MAX_CHARS]
         # Stores a hash, never the text.
         record(background, {
             "event": "inspect", "session": request.session_id, "source": request.source,
@@ -124,8 +144,14 @@ def create_app(policy_file: str | Path | None = None, detector: Detector | None 
         reply = {"decision": verdict.decision, "rule": verdict.rule, "reason": verdict.reason,
                  "data_id": verdict.data_id,
                  "latency_ms": round((time.perf_counter() - start) * 1000, 3)}
+        # Below here nothing changes the decision. It only helps a reviewer.
+        args, asked = request.args or {}, requests.get(request.session_id)
+        if not {"external_send", "destructive"} & set(verdict.graph["labels"]):
+            args = {}  # a read goes nowhere, so it has no destination
+        named = user_named_it(asked, args) if asked and destinations(args) else None
         record(background, {
-            "event": "authorize", "session": request.session_id, "tool": request.tool, **reply, **verdict.graph})
+            "event": "authorize", "session": request.session_id, "tool": request.tool, **reply, **verdict.graph,
+            "named_by_user": named, "destinations": show_destination(args, full=replay is not None)})
         return reply
 
     return app

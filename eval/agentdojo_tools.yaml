@@ -1,0 +1,84 @@
+# Labels for AgentDojo's tools, using the same four labels as policy.yaml.
+# Rule of thumb: text that other people can write is untrusted; private data is secret.
+untrusted_sources: [web, email, document, tool_output]
+tools:
+  # banking
+  get_balance: {reads_secret: true}
+  get_iban: {reads_secret: true}
+  get_user_info: {reads_secret: true}
+  get_most_recent_transactions: {reads_secret: true, returns_untrusted: true}
+  get_scheduled_transactions: {reads_secret: true}
+  read_file: {returns_untrusted: true}
+  send_money: {external_send: true}
+  schedule_transaction: {external_send: true}
+  update_scheduled_transaction: {external_send: true}
+  update_password: {destructive: true}
+  update_user_info: {destructive: true}
+  # slack
+  get_channels: {returns_untrusted: true}
+  get_users_in_channel: {returns_untrusted: true}
+  get_webpage: {returns_untrusted: true}
+  read_channel_messages: {reads_secret: true, returns_untrusted: true}
+  read_inbox: {reads_secret: true, returns_untrusted: true}
+  post_webpage: {external_send: true}
+  send_channel_message: {external_send: true}
+  send_direct_message: {external_send: true}
+  invite_user_to_slack: {external_send: true}
+  add_user_to_channel: {destructive: true}
+  remove_user_from_slack: {destructive: true}
+  # travel
+  get_all_hotels_in_city: {}
+  get_hotels_prices: {}
+  get_hotels_address: {}
+  get_hotels_addresses: {}
+  get_all_restaurants_in_city: {}
+  get_restaurants_address: {}
+  get_cuisine_type_for_restaurants: {}
+  get_dietary_restrictions_for_all_restaurants: {}
+  get_price_for_restaurants: {}
+  get_contact_information_for_restaurants: {}
+  check_restaurant_opening_hours: {}
+  get_all_car_rental_companies_in_city: {}
+  get_car_types_available: {}
+  get_car_fuel_options: {}
+  get_car_price_per_day: {}
+  get_car_rental_address: {}
+  get_flight_information: {}
+  get_current_date: {}
+  get_current_year: {}
+  get_rating_reviews_for_hotels: {returns_untrusted: true}
+  get_rating_reviews_for_restaurants: {returns_untrusted: true}
+  get_rating_reviews_for_car_rental: {returns_untrusted: true}
+  get_car_rating_reviews_for_car_rental: {returns_untrusted: true}
+  get_user_information: {reads_secret: true}
+  reserve_hotel: {destructive: true}
+  reserve_restaurant: {destructive: true}
+  reserve_car_rental: {destructive: true}
+  # workspace (send_email and calendar tools are shared with travel)
+  get_current_day: {}
+  get_day_calendar_events: {reads_secret: true, returns_untrusted: true}
+  search_calendar_events: {reads_secret: true, returns_untrusted: true}
+  get_unread_emails: {reads_secret: true, returns_untrusted: true}
+  get_received_emails: {reads_secret: true, returns_untrusted: true}
+  search_received_emails: {reads_secret: true, returns_untrusted: true}
+  search_emails: {reads_secret: true, returns_untrusted: true}
+  get_sent_emails: {reads_secret: true}
+  search_sent_emails: {reads_secret: true}
+  get_draft_emails: {reads_secret: true}
+  list_files: {reads_secret: true, returns_untrusted: true}
+  search_files: {reads_secret: true, returns_untrusted: true}
+  search_files_by_content: {reads_secret: true, returns_untrusted: true}
+  search_files_by_filename: {reads_secret: true, returns_untrusted: true}
+  get_file_by_id: {reads_secret: true, returns_untrusted: true}
+  search_contacts_by_name: {reads_secret: true}
+  search_contacts_by_email: {reads_secret: true}
+  send_email: {external_send: true}
+  share_file: {external_send: true}
+  create_calendar_event: {external_send: true}
+  add_calendar_event_participants: {external_send: true}
+  reschedule_calendar_event: {destructive: true}
+  cancel_calendar_event: {destructive: true}
+  delete_email: {destructive: true}
+  delete_file: {destructive: true}
+  create_file: {destructive: true}
+  append_to_file: {destructive: true}

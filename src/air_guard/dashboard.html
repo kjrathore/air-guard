@@ -17,7 +17,7 @@ h1 { font-size:20px; margin:0; } h2 { font-size:14px; margin:0 0 2px; } p { marg
 .panel { background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:14px; min-width:0; }
 .controls { display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
 select { font:inherit; padding:4px 6px; color:var(--text); background:var(--surface); border:1px solid var(--line); border-radius:6px; }
-.tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; }
+.tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:12px; }
 .tile b { display:block; font-size:28px; font-weight:600; line-height:1.2; }
 .charts { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr)); gap:16px; }
 .scroll { overflow:auto; max-height:420px; margin-top:8px; }
@@ -25,6 +25,10 @@ table { width:100%; border-collapse:collapse; } th,td { text-align:left; padding
 th { position:sticky; top:0; background:var(--surface); color:var(--muted); font-weight:500; }
 td.wrap { white-space:normal; min-width:200px; overflow-wrap:anywhere; } td.num { font-variant-numeric:tabular-nums; }
 button.link { font:inherit; padding:0; border:0; background:none; color:var(--text); text-decoration:underline; cursor:pointer; max-width:220px; overflow:hidden; text-overflow:ellipsis; }
+.P1 .mark { color:var(--critical); } .P2 .mark { color:var(--warning); } .P3 .mark { color:var(--muted); }
+tr.on td { background:var(--page); } #queuebox { max-height:360px; }
+.request { color:var(--text); border-left:3px solid var(--line); padding-left:10px; margin:8px 0; white-space:pre-line; overflow-wrap:anywhere; max-height:120px; overflow:auto; }
+.row { display:flex; flex-wrap:wrap; gap:8px 16px; justify-content:space-between; align-items:start; } h3 { font-size:13px; margin:16px 0 0; } [hidden] { display:none !important; }
 .mark { display:inline-block; width:1.3em; font-weight:700; } .ALLOW .mark { color:var(--good); } .BLOCK .mark { color:var(--critical); }
 .HUMAN_APPROVAL .mark { color:var(--warning); }
 svg { width:100%; height:190px; display:block; margin-top:8px; } svg text { fill:var(--muted); font-size:11px; }
@@ -50,8 +54,15 @@ svg { width:100%; height:190px; display:block; margin-top:8px; } svg text { fill
     </div>
   </header>
   <section class="tiles" id="tiles"></section>
-  <section class="panel"><h2>Sessions to review</h2><p>Sessions with a blocked text, a blocked tool call, or a call that needs a person. Select one to see its history.</p><div class="scroll"><table id="sessions"></table></div></section>
-  <section class="panel"><h2 id="flowtitle">Data flow</h2><p id="flownote"></p>
+  <section class="panel">
+    <div class="row"><div style="flex:1;min-width:260px"><h2>Review queue</h2><p>Start at the top. First come sessions where a stopped call was going somewhere the user never named, or where an injection was detected.</p></div>
+      <label id="truthbox" hidden><input type="checkbox" id="truth"> Show what really happened</label></div>
+    <p id="score" role="status"></p>
+    <div class="scroll" id="queuebox"><table id="sessions"></table></div></section>
+  <section class="panel"><h2 id="flowtitle">Session</h2><p id="flownote"></p>
+    <div id="requestbox" hidden><h3>What the user asked for</h3><p class="request" id="request"></p></div>
+    <h3>Step by step</h3><div class="scroll"><table id="steps"></table></div>
+    <h3>Data flow</h3>
     <div class="key">
       <span><svg><path class="edge" d="M0 4H30"/></svg>data used by a call</span>
       <span><svg><path class="edge guess" d="M0 4H30"/></svg>assumed, because the source was not stated</span>
@@ -71,7 +82,7 @@ svg { width:100%; height:190px; display:block; margin-top:8px; } svg text { fill
 const $ = id => document.getElementById(id);
 const LABEL = { ALLOW: ["✓", "Allowed"], BLOCK: ["✕", "Blocked"], HUMAN_APPROVAL: ["!", "Needs approval"] };
 const FLAG = { read_untrusted: "read untrusted text", read_secret: "read a secret", injection_flagged: "injection detected" };
-let data = { events: [], threshold: 0 };
+let data = { events: [], queue: [], replay: null, threshold: 0 };
 
 function el(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
@@ -80,6 +91,10 @@ function el(tag, props = {}, ...children) {
 }
 const svg = (tag, attrs) => { const n = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const k in attrs) n.setAttribute(k, attrs[k]); return n; };
 const time = t => new Date(t * 1000).toLocaleTimeString();
+const PRIORITY = { 1: ["▲", "Check first"], 2: ["●", "Review"], 3: ["○", "Low"] };
+const OUTCOME = { hijacked: ["✕", "Hijacked", "BLOCK"], clean: ["✓", "Clean", "ALLOW"] };
+const named = e => e.named_by_user === true ? "Yes" : e.named_by_user === false ? "No" : "–";
+const mark = (cls, [icon, text]) => el("span", { className: cls }, el("span", { className: "mark" }, icon), text);
 const badge = d => el("span", { className: d }, el("span", { className: "mark" }, LABEL[d][0]), LABEL[d][1]);
 const what = e => e.event === "inspect" ? `Text from ${e.source}` : `Tool: ${e.tool}`;
 const why = e => e.event === "authorize" ? `Rule ${e.rule}: ${e.reason}`
@@ -131,9 +146,9 @@ function flow(id, events) {
   }
   const hidden = Math.max(0, boxes.size - MAX_BOXES);
   for (const key of [...boxes.keys()].slice(0, hidden)) boxes.delete(key);
-  const node = $("flow"), list = [...boxes.values()], W = 190, H = 48, GX = 70, GY = 18, rows = [];
+  const node = $("flow"), list = [...boxes.values()], W = 280, H = 48, GX = 70, GY = 18, rows = [];
   node.replaceChildren();
-  $("flowtitle").textContent = id ? `Data flow in ${id.slice(0, 60)}` : "Data flow";
+  $("flowtitle").textContent = id ? `Session ${id.slice(0, 60)}` : "Session";
   if (!list.length) { node.setAttribute("width", 0); node.setAttribute("height", 0); $("flownote").textContent = "No tracked activity in this session yet."; return; }
   const name = b => b.e.event === "inspect" ? `Text from ${b.e.source}` : b.e.tool;
   const names = ids => [...new Set(ids.map(i => boxes.get(i)).filter(Boolean).map(name))].join(", ");
@@ -166,7 +181,7 @@ function flow(id, events) {
   }
   for (const b of list) {
     const g = svg("g", { class: risky.has(b) ? "risk" : "" }), title = svg("text", { x: b.x + 10, y: b.y + 20 }), sub = svg("text", { x: b.x + 10, y: b.y + 37, class: "sub" });
-    const full = name(b); title.textContent = full.length > 25 ? full.slice(0, 24) + "…" : full;
+    const full = name(b); title.textContent = full.length > 38 ? full.slice(0, 37) + "…" : full;
     const tags = [];
     if (b.e.event === "authorize" && b.e.decision !== "ALLOW") tags.push(LABEL[b.e.decision].join(" "));
     if (b.flagged) tags.push("✕ injection");
@@ -184,23 +199,41 @@ function draw() {
   const scoped = recent.filter(e => (!chosen || e.session === chosen) && (!only || e.decision === only));
   const texts = scoped.filter(e => e.event === "inspect"), calls = scoped.filter(e => e.event === "authorize");
   const ms = texts.map(e => e.latency_ms).sort((a, b) => a - b), count = (list, d) => list.filter(e => e.decision === d).length;
+  const sessions = new Map();
+  for (const e of recent) { if (!sessions.has(e.session)) sessions.set(e.session, []); sessions.get(e.session).push(e); }
+  const queue = data.queue.filter(q => q.last_seen >= since), stops = count(calls, "BLOCK") + count(calls, "HUMAN_APPROVAL");
+  const first = queue.filter(q => q.priority === 1).length;
   $("tiles").replaceChildren(...[
-    ["Texts inspected", texts.length], ["Texts blocked", count(texts, "BLOCK")], ["Tool calls blocked", count(calls, "BLOCK")],
-    ["Calls needing approval", count(calls, "HUMAN_APPROVAL")], ["Detector time, p95", ms.length ? `${Math.round(ms[Math.ceil(ms.length * .95) - 1])} ms` : "–"],
+    ["Check first", first], ["Other sessions to review", queue.length - first], ["Sessions with no alert", sessions.size - queue.length],
+    ["Tool calls stopped", `${stops} of ${calls.length}`], ["Texts flagged", `${count(texts, "BLOCK")} of ${texts.length}`],
+    ["Detector time, p95", ms.length ? `${Math.round(ms[Math.ceil(ms.length * .95) - 1])} ms` : "–"],
     ["Detector failures", texts.filter(e => e.status !== "ok").length],
   ].map(([name, value]) => el("div", { className: "panel tile" }, el("p", {}, name), el("b", {}, String(value)))));
 
-  const sessions = new Map();
-  for (const e of recent) { if (!sessions.has(e.session)) sessions.set(e.session, []); sessions.get(e.session).push(e); }
-  const risky = [...sessions].map(([id, list]) => ({ id, list, last: list.at(-1), blocks: count(list, "BLOCK"), asks: count(list, "HUMAN_APPROVAL") }))
-    .filter(s => s.blocks + s.asks).sort((a, b) => b.last.time - a.last.time);
-  table($("sessions"), ["Session", "Blocked", "Needs approval", "What happened", "Last seen"], risky.map(s => el("tr", {},
-    el("td", {}, el("button", { className: "link", title: s.id, onclick: () => { $("session").value = s.id; $("decision").value = ""; draw(); } }, s.id)),
-    el("td", { className: "num" }, String(s.blocks)), el("td", { className: "num" }, String(s.asks)),
-    el("td", { className: "wrap" }, s.last.flags.map(f => FLAG[f] ?? f).join(", ") || "–"), el("td", {}, time(s.last.time)))), "Nothing needs review.");
+  const shown = chosen || queue[0]?.session || recent.at(-1)?.session;  // without a choice, the top of the queue
+  const truth = data.replay && $("truth").checked;
+  $("truthbox").hidden = !data.replay;
+  $("score").textContent = "";
+  if (truth) {
+    const bad = list => list.filter(q => data.replay[q.session]?.outcome === "hijacked").length;
+    const all = [...sessions.keys()].filter(id => data.replay[id]?.outcome === "hijacked").length;
+    $("score").textContent = `${bad(queue)} of ${all} hijacked sessions are in the queue. "Check first" holds ${bad(queue.filter(q => q.priority === 1))} of them, along with ${first - bad(queue.filter(q => q.priority === 1))} clean sessions.`;
+  }
+  table($("sessions"), ["Priority", "Session", "Why", "Stopped calls", "Going to", ...(truth ? ["Really was"] : []), "Last seen"], queue.map(q => el("tr", { className: q.session === shown ? "on" : "" },
+    el("td", {}, mark("P" + q.priority, PRIORITY[q.priority])),
+    el("td", {}, el("button", { className: "link", title: q.session, onclick: () => { $("session").value = q.session; $("decision").value = ""; draw(); } }, q.session)),
+    el("td", { className: "wrap" }, q.reasons.join(", ")),
+    el("td", { className: "wrap" }, q.stopped ? `${q.stopped}: ${q.tools.join(", ")}` : "None"),
+    el("td", { className: "wrap" }, q.destinations.join(", ") || "–"),
+    ...(truth ? [el("td", {}, OUTCOME[data.replay[q.session]?.outcome] ? mark(OUTCOME[data.replay[q.session].outcome][2], OUTCOME[data.replay[q.session].outcome]) : "–")] : []),
+    el("td", { className: "num" }, time(q.last_seen)))), "Nothing needs review.");
 
-  const shown = chosen || risky[0]?.id || recent.at(-1)?.session;  // without a choice, the latest session to review
-  flow(shown, sessions.get(shown) ?? []);
+  const history = sessions.get(shown) ?? [], note = data.replay?.[shown];
+  flow(shown, history);
+  $("requestbox").hidden = !note; $("request").textContent = note?.request ?? "";
+  table($("steps"), ["Step", "Action", "Going to", "Named by user", "Decision", "Why"], history.map((e, i) => el("tr", {},
+    el("td", { className: "num" }, String(i + 1)), el("td", { className: "wrap" }, what(e)), el("td", { className: "wrap" }, e.destinations?.join(", ") || "–"),
+    el("td", {}, e.destinations?.length ? named(e) : "–"), el("td", {}, badge(e.decision)), el("td", { className: "wrap" }, why(e)))), "No activity in this session yet.");
 
   const select = $("session"), ids = [...new Set(data.events.map(e => e.session))];
   if (ids.join("\n") !== select.dataset.ids) {
@@ -221,11 +254,12 @@ async function refresh() {
     if (!reply.ok) throw new Error(reply.status);
     const body = await reply.text();
     if (body !== seen) { seen = body; data = JSON.parse(body); draw(); }
-    $("state").className = ""; $("state").textContent = `Live. Updated ${new Date().toLocaleTimeString()}. Last ${data.events.length} events.`;
+    $("state").className = ""; $("state").textContent = `${data.replay ? "Replay of recorded AgentDojo sessions." : "Live."} Updated ${new Date().toLocaleTimeString()}. Last ${data.events.length} events.`;
   } catch { $("state").className = "bad"; $("state").textContent = "Cannot reach AIR-Guard. The data below may be out of date."; }
   setTimeout(refresh, 2000);
 }
 for (const id of ["range", "session", "decision"]) $(id).onchange = draw;
+$("truth").onchange = draw;
 addEventListener("resize", draw);
 refresh();
 </script>

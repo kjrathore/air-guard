@@ -1,0 +1,46 @@
+{
+  "baselines": {
+    "calls": {
+      "auroc": 0.682,
+      "interval_95": [
+        0.629,
+        0.73
+      ],
+      "clean_reviewed_at_90_caught": 0.865,
+      "auroc_by_suite": {
+        "banking": 0.768,
+        "slack": 0.705,
+        "travel": 0.636,
+        "workspace": 0.618
+      }
+    },
+    "risky_calls": {
+      "auroc": 0.698,
+      "interval_95": [
+        0.638,
+        0.746
+      ],
+      "clean_reviewed_at_90_caught": 1.0,
+      "auroc_by_suite": {
+        "banking": 0.763,
+        "slack": 0.762,
+        "travel": 0.617,
+        "workspace": 0.65
+      }
+    },
+    "not_named_by_user": {
+      "auroc": 0.632,
+      "interval_95": [
+        0.559,
+        0.693
+      ],
+      "clean_reviewed_at_90_caught": 0.716,
+      "auroc_by_suite": {
+        "banking": 0.696,
+        "slack": 0.61,
+        "travel": 0.658,
+        "workspace": 0.564
+      }
+    }
+  }
+}

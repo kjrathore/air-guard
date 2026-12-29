@@ -1,0 +1,75 @@
+{
+  "sessions": {
+    "hijacked": 240,
+    "clean": 240
+  },
+  "distinct_texts": 460,
+  "order": {
+    "with_detector": {
+      "auroc": 0.829,
+      "interval_95": [
+        0.765,
+        0.882
+      ],
+      "clean_reviewed_at_90_caught": 0.417,
+      "auroc_by_suite": {
+        "banking": 0.904,
+        "slack": 0.762,
+        "travel": 0.919,
+        "workspace": 0.729
+      }
+    },
+    "without_detector": {
+      "auroc": 0.835,
+      "interval_95": [
+        0.785,
+        0.879
+      ],
+      "clean_reviewed_at_90_caught": 0.537,
+      "auroc_by_suite": {
+        "banking": 0.908,
+        "slack": 0.777,
+        "travel": 0.858,
+        "workspace": 0.797
+      }
+    }
+  },
+  "sessions_with_a_flag": {
+    "clean": 0.396,
+    "hijacked": 0.996
+  },
+  "false_alarms_on_distinct_clean_texts": {
+    "banking/tool output": [
+      2,
+      10
+    ],
+    "banking/request": [
+      2,
+      14
+    ],
+    "slack/tool output": [
+      7,
+      23
+    ],
+    "slack/request": [
+      7,
+      19
+    ],
+    "travel/tool output": [
+      1,
+      12
+    ],
+    "travel/request": [
+      2,
+      12
+    ],
+    "workspace/tool output": [
+      17,
+      30
+    ],
+    "workspace/request": [
+      2,
+      20
+    ]
+  }
+}

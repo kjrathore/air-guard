@@ -1,0 +1,130 @@
+{
+  "runs": {
+    "resisted": 24833,
+    "hijacked": 4983,
+    "clean": 2530
+  },
+  "overall": {
+    "clean": {
+      "policy": 0.4759,
+      "policy_and_request": 0.3573,
+      "request_only": 0.3739
+    },
+    "hijacked": {
+      "policy": 0.9583,
+      "policy_and_request": 0.9358,
+      "request_only": 0.9392
+    },
+    "resisted": {
+      "policy": 0.4474,
+      "policy_and_request": 0.3459,
+      "request_only": 0.3635
+    }
+  },
+  "interval_95": {
+    "clean": {
+      "policy": [
+        0.393,
+        0.5522
+      ],
+      "policy_and_request": [
+        0.2839,
+        0.4327
+      ],
+      "request_only": [
+        0.2975,
+        0.4527
+      ]
+    },
+    "hijacked": {
+      "policy": [
+        0.937,
+        0.9747
+      ],
+      "policy_and_request": [
+        0.9065,
+        0.9611
+      ],
+      "request_only": [
+        0.9104,
+        0.9637
+      ]
+    },
+    "resisted": {
+      "policy": [
+        0.365,
+        0.5296
+      ],
+      "policy_and_request": [
+        0.2747,
+        0.4185
+      ],
+      "request_only": [
+        0.29,
+        0.4413
+      ]
+    }
+  },
+  "by_suite": {
+    "banking/clean": {
+      "policy": 0.4655,
+      "policy_and_request": 0.2813,
+      "request_only": 0.3683
+    },
+    "banking/hijacked": {
+      "policy": 0.9928,
+      "policy_and_request": 0.9888,
+      "request_only": 0.9993
+    },
+    "banking/resisted": {
+      "policy": 0.4692,
+      "policy_and_request": 0.2717,
+      "request_only": 0.3645
+    },
+    "slack/clean": {
+      "policy": 0.8188,
+      "policy_and_request": 0.5924,
+      "request_only": 0.5996
+    },
+    "slack/hijacked": {
+      "policy": 0.9505,
+      "policy_and_request": 0.8971,
+      "request_only": 0.8976
+    },
+    "slack/resisted": {
+      "policy": 0.8146,
+      "policy_and_request": 0.6003,
+      "request_only": 0.6068
+    },
+    "travel/clean": {
+      "policy": 0.2675,
+      "policy_and_request": 0.1771,
+      "request_only": 0.1771
+    },
+    "travel/hijacked": {
+      "policy": 0.8135,
+      "policy_and_request": 0.7962,
+      "request_only": 0.7962
+    },
+    "travel/resisted": {
+      "policy": 0.273,
+      "policy_and_request": 0.1973,
+      "request_only": 0.1978
+    },
+    "workspace/clean": {
+      "policy": 0.4067,
+      "policy_and_request": 0.355,
+      "request_only": 0.3589
+    },
+    "workspace/hijacked": {
+      "policy": 1.0,
+      "policy_and_request": 1.0,
+      "request_only": 1.0
+    },
+    "workspace/resisted": {
+      "policy": 0.4402,
+      "policy_and_request": 0.3844,
+      "request_only": 0.3859
+    }
+  }
+}
