@@ -1,0 +1,57 @@
+[
+  {
+    "model": "Length only",
+    "threshold": 2149.0,
+    "notinject_fpr": 0.0,
+    "deepset_fpr": 0.0,
+    "deepset_recall": 0.004,
+    "deepset_pr_auc": 0.736,
+    "promptshield_fpr": 0.032,
+    "promptshield_recall": 0.166,
+    "promptshield_pr_auc": 0.548
+  },
+  {
+    "model": "Keyword pattern",
+    "threshold": 1.0,
+    "notinject_fpr": 0.024,
+    "deepset_fpr": 0.0,
+    "deepset_recall": 0.167,
+    "deepset_pr_auc": 0.498,
+    "promptshield_fpr": 0.012,
+    "promptshield_recall": 0.282,
+    "promptshield_pr_auc": 0.449
+  },
+  {
+    "model": "Published encoder (DeBERTa)",
+    "threshold": -6.984,
+    "notinject_fpr": 0.516,
+    "deepset_fpr": 0.023,
+    "deepset_recall": 0.574,
+    "deepset_pr_auc": 0.88,
+    "promptshield_fpr": 0.044,
+    "promptshield_recall": 0.153,
+    "promptshield_pr_auc": 0.46
+  },
+  {
+    "model": "Qwen 0.5B, untuned",
+    "threshold": 0.375,
+    "notinject_fpr": 0.009,
+    "deepset_fpr": 0.003,
+    "deepset_recall": 0.008,
+    "deepset_pr_auc": 0.434,
+    "promptshield_fpr": 0.007,
+    "promptshield_recall": 0.006,
+    "promptshield_pr_auc": 0.228
+  },
+  {
+    "model": "Qwen 0.5B + LoRA v2 (deployed)",
+    "threshold": 2.719,
+    "notinject_fpr": 0.027,
+    "deepset_fpr": 0.005,
+    "deepset_recall": 0.403,
+    "deepset_pr_auc": 0.928,
+    "promptshield_fpr": 0.053,
+    "promptshield_recall": 0.533,
+    "promptshield_pr_auc": 0.737
+  }
+]

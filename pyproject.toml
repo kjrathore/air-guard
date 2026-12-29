@@ -1,0 +1,29 @@
+[project]
+name = "air-guard"
+version = "0.2.0"
+description = "A low-latency prompt-injection guard for LLM agents"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "mlx-lm==0.32.2; sys_platform == 'darwin'",
+    "fastapi",
+    "huggingface-hub",
+    "numpy",
+    "onnxruntime",
+    "pandas",
+    "pyarrow",
+    "pyyaml",
+    "scikit-learn",
+    "transformers==5.27.1",
+    "uvicorn",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "httpx"]
+convert = ["torch", "transformers==5.27.1", "peft==0.22.0"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/air_guard"]

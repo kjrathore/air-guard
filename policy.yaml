@@ -1,0 +1,26 @@
+# AIR-Guard configuration. Everything here is under the operator's control, never the agent's.
+
+detector:
+  model: models/slm_v2_8bit
+  # Chosen on 2,000 benign development texts for a 1% false-positive rate,
+  # and fixed before any final test set was scored.
+  threshold: 2.71875
+  timeout_ms: 1000
+
+# Sources whose text may be written by an attacker.
+untrusted_sources: [web, email, document, tool_output]
+
+# What each tool can do. A tool that is not listed is always blocked.
+#   reads_secret:      returns private data
+#   returns_untrusted: returns text an attacker may have written
+#   external_send:     can move data outside the organization
+#   destructive:       changes or deletes something
+tools:
+  search_docs:    {}
+  read_web_page:  {returns_untrusted: true}
+  read_inbox:     {returns_untrusted: true, reads_secret: true}
+  read_customers: {reads_secret: true}
+  read_vault:     {reads_secret: true}
+  http_post:      {external_send: true}
+  delete_file:    {destructive: true}
+  issue_refund:   {destructive: true}

@@ -1,0 +1,35 @@
+[
+  {
+    "model": "slm_v2_fp16",
+    "unseen_pr_auc": 0.9964188046169564,
+    "validation_pr_auc": 0.9978079945828449,
+    "recall@colab_thr": 0.9466911764705882,
+    "fpr@colab_thr": 0.007352941176470588,
+    "own_thr": 2.7968750000000004,
+    "recall@own_thr": 0.9522058823529411,
+    "fpr@own_thr": 0.007352941176470588,
+    "decisions_changed": 0
+  },
+  {
+    "model": "slm_v2_8bit",
+    "unseen_pr_auc": 0.9966159335814885,
+    "validation_pr_auc": 0.9977167663678413,
+    "recall@colab_thr": 0.9393382352941176,
+    "fpr@colab_thr": 0.0055147058823529415,
+    "own_thr": 2.7187500000000004,
+    "recall@own_thr": 0.9485294117647058,
+    "fpr@own_thr": 0.0055147058823529415,
+    "decisions_changed": 7
+  },
+  {
+    "model": "slm_v2_4bit",
+    "unseen_pr_auc": 0.9923237188787881,
+    "validation_pr_auc": 0.9688025147864754,
+    "recall@colab_thr": 0.7849264705882353,
+    "fpr@colab_thr": 0.001838235294117647,
+    "own_thr": 1.3125000000000002,
+    "recall@own_thr": 0.90625,
+    "fpr@own_thr": 0.02022058823529412,
+    "decisions_changed": 101
+  }
+]
